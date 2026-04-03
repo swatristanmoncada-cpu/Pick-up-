@@ -1,0 +1,139 @@
+local player = game.Players.LocalPlayer
+local petName = "Pet" -- Change to your pet model name
+
+local petCache = nil
+local lastCacheTime = 0
+local CACHE_DURATION = 1 -- Cache pet for 1 second to improve performance
+
+-- IMPROVED PET FINDER (cached)
+local function getPet()
+    local currentTime = tick()
+    if petCache and petCache.Parent and currentTime - lastCacheTime < CACHE_DURATION then
+        return petCache
+    end
+    
+    for _, v in pairs(workspace:GetChildren()) do -- Check children first (faster)
+        if v.Name == petName and v:IsA("Model") and v:FindFirstChild("HumanoidRootPart") then
+            petCache = v
+            lastCacheTime = currentTime
+            return v
+        end
+    end
+    
+    -- Fallback to descendants if not found in children
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v.Name == petName and v:IsA("Model") and v:FindFirstChild("HumanoidRootPart") then
+            petCache = v
+            lastCacheTime = currentTime
+            return v
+        end
+    end
+    
+    warn("Pet '" .. petName .. "' not found!")
+    return nil
+end
+
+-- PICK UP PET (with safety checks)
+local function PickUpPet()
+    local character = player.Character
+    if not character then 
+        warn("No character found!")
+        return 
+    end
+    
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then 
+        warn("No HumanoidRootPart found!")
+        return 
+    end
+    
+    local pet = getPet()
+    if not pet then return end
+    
+    local petRoot = pet:FindFirstChild("HumanoidRootPart")
+    if not petRoot then 
+        warn("Pet has no HumanoidRootPart!")
+        return 
+    end
+    
+    -- Teleport pet to right side of player
+    petRoot.CFrame = root.CFrame * CFrame.new(2, 0, 0)
+    print("Picked up pet!")
+end
+
+-- PLACE PET (improved with multiple positions)
+local function PlacePet(offset)
+    local character = player.Character
+    if not character then return end
+    
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    local pet = getPet()
+    if not pet then return end
+    
+    local petRoot = pet:FindFirstChild("HumanoidRootPart")
+    if not petRoot then return end
+    
+    local targetCFrame = root.CFrame * offset
+    petRoot.CFrame = targetCFrame
+    print("Placed pet!")
+end
+
+-- GUI Buttons
+PetTab:CreateButton({
+    Name = "📦 Pick Up Pet",
+    Callback = function()
+        PickUpPet()
+    end
+})
+
+PetTab:CreateButton({
+    Name = "📤 Place Pet (Front)",
+    Callback = function()
+        PlacePet(CFrame.new(0, 0, -5))
+    end
+})
+
+PetTab:CreateButton({
+    Name = "📤 Place Pet (Right)",
+    Callback = function()
+        PlacePet(CFrame.new(3, 0, 0))
+    end
+})
+
+PetTab:CreateButton({
+    Name = "📤 Place Pet (Behind)",
+    Callback = function()
+        PlacePet(CFrame.new(0, 0, 5))
+    end
+})
+
+PetTab:CreateButton({
+    Name = "🔄 Refresh Pet Cache",
+    Callback = function()
+        petCache = nil
+        print("Pet cache refreshed!")
+    end
+})
+
+-- Optional: Toggle follow pet (auto-pickup when far away)
+local following = false
+PetTab:CreateToggle({
+    Name = "🐾 Pet Follow Toggle",
+    Default = false,
+    Callback = function(value)
+        following = value
+        print("Pet follow:", following and "ON" or "OFF")
+    end
+})
+
+-- Auto-follow loop (runs every 2 seconds when enabled)
+spawn(function()
+    while true do
+        if following then
+            PickUpPet()
+        end
+        wait(2)
+    end
+end)
